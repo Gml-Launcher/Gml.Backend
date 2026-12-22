@@ -1,10 +1,12 @@
+extern alias SkinService;
+
 using Gml.Domains.Auth;
 using Gml.Dto.Auth;
 using Gml.Dto.Servers;
 using Gml.Models.Servers;
 using Gml.Web.Api.Domains.Servers;
-using Gml.Web.Skin.Service.Models;
-using Gml.Web.Skin.Service.Models.Dto;
+using SkinService::Gml.Web.Skin.Service.Models;
+using SkinService::Gml.Web.Skin.Service.Models.Dto;
 using Mapster;
 using MapsterMapper;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,7 +19,7 @@ public class MappingTests
     {
         var services = new ServiceCollection();
         if (skinService)
-            Gml.Web.Skin.Service.Core.Extensions.Application.MappingExtensions.AddMapping(services);
+            SkinService::Gml.Web.Skin.Service.Core.Extensions.Application.MappingExtensions.AddMapping(services);
         else
             Gml.Web.Api.Core.Extensions.MappingExtensions.AddMapping(services);
         return services.BuildServiceProvider();
