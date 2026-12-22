@@ -58,6 +58,23 @@ jobs:
             -e GML_PROXY_DOMAIN=gml.example.com \
             gml-web-proxy:test angie -t
 
+      - name: Validate global IP ACME proxy configs
+        run: |
+          for kind in ipv4 ipv6; do
+            case "$kind" in
+              ipv4) address=198.51.100.100 ;;
+              ipv6) address=2001:0db8:abcd:1234:abcd:4321:abcd:1234 ;;
+            esac
+            docker run --rm \
+              --add-host gml-web-api:127.0.0.1 \
+              --add-host gml-web-frontend:127.0.0.1 \
+              --add-host gml-web-skins:127.0.0.1 \
+              -e GML_PROXY_MODE=global \
+              -e GML_PROXY_DOMAIN="$address" \
+              -e GML_PROXY_ADDRESS_TYPE="$kind" \
+              gml-web-proxy:test angie -t
+          done
+
   publish:
     if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest

@@ -366,7 +366,7 @@ prompt_proxy_settings() {
 
     if [ "$PROXY_MODE" = "global" ]; then
         default_domain=$(get_env_value "$BASE_DIR/.env" "GML_PROXY_DOMAIN")
-        prompt_with_default "$(message proxy_domain_prompt)" "${default_domain:-gml.example.com}"
+        prompt_with_default "$(message proxy_domain_prompt)" "${PROXY_DOMAIN:-${default_domain:-gml.example.com}}"
         PROXY_DOMAIN="$PROMPT_ANSWER"
 
         if [ "$CURRENT_PROXY_MODE" != "global" ]; then
@@ -408,6 +408,7 @@ resolve_proxy_inputs() {
     case "$PROXY_MODE" in
         external)
             PROXY_DOMAIN=""
+            PROXY_ADDRESS_TYPE="domain"
             PROXY_HTTPS_PORT="0"
             if [ "$CURRENT_PROXY_MODE" = "external" ]; then
                 TARGET_FRONTEND_PORT=$(get_env_value "$BASE_DIR/.env" "PORT_GML_FRONTEND")
@@ -423,7 +424,7 @@ resolve_proxy_inputs() {
             fi
             PROXY_DOMAIN=$(printf '%s' "$PROXY_DOMAIN" | tr '[:upper:]' '[:lower:]')
             [ -n "$PROXY_DOMAIN" ] || error "$(message domain_required)"
-            validate_proxy_domain "$PROXY_DOMAIN" || error "$(message invalid_domain "$PROXY_DOMAIN")"
+            resolve_global_address || error "$(message invalid_domain "$PROXY_DOMAIN")"
 
             if [ "$CURRENT_PROXY_MODE" != "global" ] && [ "$ACCEPT_ACME_TERMS" -ne 1 ]; then
                 error "$(message acme_terms_required)"

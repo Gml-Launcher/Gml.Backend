@@ -30,9 +30,9 @@ Gml Manager will ask for the language, action, installation directory, version, 
 Two proxy modes are available:
 
 - `external` — GML uses HTTP on `PORT_GML_FRONTEND` behind an existing nginx or another reverse proxy;
-- `global` — Angie binds public ports 80/443 and automatically obtains a Let’s Encrypt certificate for `GML_PROXY_DOMAIN`.
+- `global` — Angie binds public ports 80/443 and automatically obtains a Let’s Encrypt certificate for a domain, public IPv4 address, or public IPv6 address.
 
-Before enabling `global`, the manager verifies that ports 80/443 are free, the DNS A record points to the server's public IPv4, and any existing AAAA record points to its public IPv6. DNS proxying through Cloudflare/CDNs is not supported in this mode.
+Before enabling `global`, the manager checks that ports 80/443 are free. For a domain, its DNS A record must point to the server's public IPv4, and any existing AAAA record must point to its public IPv6. DNS proxying through Cloudflare/CDNs is not supported in this mode.
 
 If you are already running as `root`, you can use `sh` without `sudo`:
 

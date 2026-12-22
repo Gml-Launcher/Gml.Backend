@@ -6,8 +6,8 @@ message_format() {
     if [ "$language" = "ru" ]; then
         case "$key" in
             usage_heading) printf '%s' 'Использование:\n' ;;
-            usage_install) printf '%s' '  %s install [--version <версия>] [--dir <путь>] [--proxy-mode <external|global>] [--domain <домен>] [--accept-acme-terms] [--lang <ru|en>]\n' ;;
-            usage_update) printf '%s' '  %s update [--version <версия>] [--break-version] [--dir <путь>] [--proxy-mode <external|global>] [--domain <домен>] [--accept-acme-terms] [--lang <ru|en>]\n' ;;
+            usage_install) printf '%s' '  %s install [--version <версия>] [--dir <путь>] [--proxy-mode <external|global>] [--domain <домен|IP>] [--accept-acme-terms] [--lang <ru|en>]\n' ;;
+            usage_update) printf '%s' '  %s update [--version <версия>] [--break-version] [--dir <путь>] [--proxy-mode <external|global>] [--domain <домен|IP>] [--accept-acme-terms] [--lang <ru|en>]\n' ;;
             usage_delete) printf '%s' '  %s delete [--dir <путь>] [--lang <ru|en>]\n' ;;
             usage_interactive) printf '%s' '  %s [--lang <ru|en>]\n' ;;
             commands_heading) printf '%s' 'Команды:\n' ;;
@@ -20,7 +20,7 @@ message_format() {
             option_dir) printf '%s' '  --dir      Каталог установки. По умолчанию: %s.\n' ;;
             option_lang) printf '%s' '  --lang     Язык интерфейса: ru или en. По умолчанию определяется по локали системы.\n' ;;
             option_proxy_mode) printf '%s' '  --proxy-mode Режим прокси: external (за другим прокси) или global (публичные 80/443 и Let’s Encrypt).\n' ;;
-            option_domain) printf '%s' '  --domain   Публичный домен для прокси режима global.\n' ;;
+            option_domain) printf '%s' '  --domain   Публичный домен, IPv4 или IPv6 для режима global.\n' ;;
             option_acme_terms) printf '%s' '  --accept-acme-terms Подтвердить условия Let’s Encrypt для прокси режима global: https://letsencrypt.org/repository/\n' ;;
             option_help) printf '%s' '  -h, --help Показать эту справку.\n' ;;
             error_prefix) printf '%s' '[Gml] Ошибка: %s\n' ;;
@@ -39,12 +39,13 @@ message_format() {
             gml_version) printf '%s' 'Версия Gml' ;;
             proxy_mode_menu) printf '%b' 'Режим прокси:\n  1) external - за существующим прокси\n  2) global - GML будет единственным сервисом на этом сервере и займёт порты 80/443, но автоматически настроит HTTPS и сертификаты\n' ;;
             proxy_mode_prompt) printf '%s' 'Режим прокси' ;;
-            proxy_domain_prompt) printf '%s' 'Публичный домен для панели' ;;
+            proxy_domain_prompt) printf '%s' 'Публичный домен или IP для панели' ;;
             acme_terms_prompt) printf '%s' 'Условия Let’s Encrypt:\nhttps://letsencrypt.org/repository/\nВы принимаете условия Let’s Encrypt? [y/N]: ' ;;
             invalid_proxy_mode) printf '%s' 'Неподдерживаемый режим прокси: %s. Допустимы external и global' ;;
-            invalid_domain) printf '%s' 'Некорректный домен: %s. Укажите один FQDN без схемы (http[s]://), пути и порта' ;;
+            invalid_domain) printf '%s' 'Некорректный адрес %s. Нужен один FQDN или публичный IP без схемы, порта, пути и квадратных скобок' ;;
             invalid_port) printf '%s' 'Некорректный HTTP-порт прокси: %s. Допустимы значения от 1 до 65535' ;;
             domain_required) printf '%s' 'Для режима global требуется --domain' ;;
+            proxy_ip_mismatch) printf '%s' 'Обнаруженный исходящий IP %s отличается от указанного %s. Let’s Encrypt проверит входящий доступ по указанному IP.\n' ;;
             acme_terms_required) printf '%s' 'Для включения режима global подтвердите условия Let’s Encrypt через --accept-acme-terms.\nУсловия: https://letsencrypt.org/repository/' ;;
             install_version_too_old) printf '%s' '[Gml] Установка версии "%s" не поддерживается. Минимальная версия для установки: %s.\n' ;;
             install_version_invalid) printf '%s' '[Gml] Невозможно проверить версию "%s". Для установки требуется числовая версия не ниже %s.\n' ;;
@@ -71,7 +72,7 @@ message_format() {
             step_install_openssl) printf '%s' '[Gml] Установка openssl' ;;
             step_install_docker) printf '%s' '[Gml] Установка Docker' ;;
             step_install_network_tools) printf '%s' '[Gml] Установка сетевых инструментов' ;;
-            step_check_proxy) printf '%s' '[Gml] Проверка домена и портов прокси' ;;
+            step_check_proxy) printf '%s' '[Gml] Проверка адреса и портов прокси' ;;
             step_check_empty_directory) printf '%s' '[Gml] Проверка, что каталог установки пуст' ;;
             step_check_directory) printf '%s' '[Gml] Проверка каталога установки' ;;
             step_create_directory) printf '%s' '[Gml] Создание каталога установки' ;;
@@ -89,8 +90,8 @@ message_format() {
 
     case "$key" in
         usage_heading) printf '%s' 'Usage:\n' ;;
-        usage_install) printf '%s' '  %s install [--version <version>] [--dir <path>] [--proxy-mode <external|global>] [--domain <domain>] [--accept-acme-terms] [--lang <ru|en>]\n' ;;
-        usage_update) printf '%s' '  %s update [--version <version>] [--break-version] [--dir <path>] [--proxy-mode <external|global>] [--domain <domain>] [--accept-acme-terms] [--lang <ru|en>]\n' ;;
+        usage_install) printf '%s' '  %s install [--version <version>] [--dir <path>] [--proxy-mode <external|global>] [--domain <domain|IP>] [--accept-acme-terms] [--lang <ru|en>]\n' ;;
+        usage_update) printf '%s' '  %s update [--version <version>] [--break-version] [--dir <path>] [--proxy-mode <external|global>] [--domain <domain|IP>] [--accept-acme-terms] [--lang <ru|en>]\n' ;;
         usage_delete) printf '%s' '  %s delete [--dir <path>] [--lang <ru|en>]\n' ;;
         usage_interactive) printf '%s' '  %s [--lang <ru|en>]\n' ;;
         commands_heading) printf '%s' 'Commands:\n' ;;
@@ -103,7 +104,7 @@ message_format() {
         option_dir) printf '%s' '  --dir      Installation directory. Defaults to %s.\n' ;;
         option_lang) printf '%s' '  --lang     Interface language: ru or en. Defaults to the system locale.\n' ;;
         option_proxy_mode) printf '%s' '  --proxy-mode Proxy mode: external (behind another proxy) or global (public ports 80/443 and Let’s Encrypt).\n' ;;
-        option_domain) printf '%s' '  --domain   Public domain for global mode.\n' ;;
+        option_domain) printf '%s' '  --domain   Public domain, IPv4 or IPv6 for global mode.\n' ;;
         option_acme_terms) printf '%s' '  --accept-acme-terms Accept the Let’s Encrypt terms when enabling global non-interactively: https://letsencrypt.org/repository/\n' ;;
         option_help) printf '%s' '  -h, --help Show this help.\n' ;;
         error_prefix) printf '%s' '[Gml] Error: %s\n' ;;
@@ -122,12 +123,13 @@ message_format() {
         gml_version) printf '%s' 'Gml version' ;;
         proxy_mode_menu) printf '%b' 'Proxy mode:\n  1) external - behind an existing proxy\n  2) global - GML will be the sole service on this server, utilizing ports 80/443, but it will set up HTTPS and certificates automatically\n' ;;
         proxy_mode_prompt) printf '%s' 'Proxy mode' ;;
-        proxy_domain_prompt) printf '%s' 'Public domain for panel' ;;
+        proxy_domain_prompt) printf '%s' 'Public domain or IP for the panel' ;;
         acme_terms_prompt) printf '%s' 'Let’s Encrypt terms:\nhttps://letsencrypt.org/repository/\nDo you accept the Let’s Encrypt terms? [y/N]: ' ;;
         invalid_proxy_mode) printf '%s' 'Unsupported proxy mode: %s. Use external or global' ;;
-        invalid_domain) printf '%s' 'Invalid domain: %s. Specify one regular FQDN without a scheme (http[s]://), path or port' ;;
+        invalid_domain) printf '%s' 'Invalid address %s. Specify one FQDN or public IP without a scheme, port, path or brackets' ;;
         invalid_port) printf '%s' 'Invalid proxy HTTP port: %s. Use a value from 1 to 65535' ;;
         domain_required) printf '%s' 'Global mode requires --domain' ;;
+        proxy_ip_mismatch) printf '%s' 'Detected outbound IP %s differs from the configured IP %s. Let’s Encrypt will check inbound access to the configured IP.\n' ;;
         acme_terms_required) printf '%s' 'To enable global mode, accept the Let’s Encrypt terms with --accept-acme-terms.\nTerms: https://letsencrypt.org/repository/' ;;
         install_version_too_old) printf '%s' '[Gml] Installing version "%s" is not supported. Minimum installation version: %s.\n' ;;
         install_version_invalid) printf '%s' '[Gml] Cannot validate version "%s". Installation requires a numeric version at least %s.\n' ;;
@@ -154,7 +156,7 @@ message_format() {
         step_install_openssl) printf '%s' '[Gml] Installing openssl' ;;
         step_install_docker) printf '%s' '[Gml] Installing Docker' ;;
         step_install_network_tools) printf '%s' '[Gml] Installing network tools' ;;
-        step_check_proxy) printf '%s' '[Gml] Checking proxy domain and ports' ;;
+        step_check_proxy) printf '%s' '[Gml] Checking proxy address and ports' ;;
         step_check_empty_directory) printf '%s' '[Gml] Checking installation directory is empty' ;;
         step_check_directory) printf '%s' '[Gml] Checking installation directory' ;;
         step_create_directory) printf '%s' '[Gml] Creating installation directory' ;;

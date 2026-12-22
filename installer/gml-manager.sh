@@ -21,6 +21,7 @@ VERSION=""
 BREAK_VERSION=0
 PROXY_MODE=""
 PROXY_DOMAIN=""
+PROXY_ADDRESS_TYPE="domain"
 TARGET_FRONTEND_PORT="5003"
 PROXY_HTTPS_PORT="0"
 CURRENT_PROXY_MODE="external"
@@ -40,8 +41,8 @@ message_format() {
     if [ "$language" = "ru" ]; then
         case "$key" in
             usage_heading) printf '%s' 'Использование:\n' ;;
-            usage_install) printf '%s' '  %s install [--version <версия>] [--dir <путь>] [--proxy-mode <external|global>] [--domain <домен>] [--accept-acme-terms] [--lang <ru|en>]\n' ;;
-            usage_update) printf '%s' '  %s update [--version <версия>] [--break-version] [--dir <путь>] [--proxy-mode <external|global>] [--domain <домен>] [--accept-acme-terms] [--lang <ru|en>]\n' ;;
+            usage_install) printf '%s' '  %s install [--version <версия>] [--dir <путь>] [--proxy-mode <external|global>] [--domain <домен|IP>] [--accept-acme-terms] [--lang <ru|en>]\n' ;;
+            usage_update) printf '%s' '  %s update [--version <версия>] [--break-version] [--dir <путь>] [--proxy-mode <external|global>] [--domain <домен|IP>] [--accept-acme-terms] [--lang <ru|en>]\n' ;;
             usage_delete) printf '%s' '  %s delete [--dir <путь>] [--lang <ru|en>]\n' ;;
             usage_interactive) printf '%s' '  %s [--lang <ru|en>]\n' ;;
             commands_heading) printf '%s' 'Команды:\n' ;;
@@ -54,7 +55,7 @@ message_format() {
             option_dir) printf '%s' '  --dir      Каталог установки. По умолчанию: %s.\n' ;;
             option_lang) printf '%s' '  --lang     Язык интерфейса: ru или en. По умолчанию определяется по локали системы.\n' ;;
             option_proxy_mode) printf '%s' '  --proxy-mode Режим прокси: external (за другим прокси) или global (публичные 80/443 и Let’s Encrypt).\n' ;;
-            option_domain) printf '%s' '  --domain   Публичный домен для прокси режима global.\n' ;;
+            option_domain) printf '%s' '  --domain   Публичный домен, IPv4 или IPv6 для режима global.\n' ;;
             option_acme_terms) printf '%s' '  --accept-acme-terms Подтвердить условия Let’s Encrypt для прокси режима global: https://letsencrypt.org/repository/\n' ;;
             option_help) printf '%s' '  -h, --help Показать эту справку.\n' ;;
             error_prefix) printf '%s' '[Gml] Ошибка: %s\n' ;;
@@ -73,12 +74,13 @@ message_format() {
             gml_version) printf '%s' 'Версия Gml' ;;
             proxy_mode_menu) printf '%b' 'Режим прокси:\n  1) external - за существующим прокси\n  2) global - GML будет единственным сервисом на этом сервере и займёт порты 80/443, но автоматически настроит HTTPS и сертификаты\n' ;;
             proxy_mode_prompt) printf '%s' 'Режим прокси' ;;
-            proxy_domain_prompt) printf '%s' 'Публичный домен для панели' ;;
+            proxy_domain_prompt) printf '%s' 'Публичный домен или IP для панели' ;;
             acme_terms_prompt) printf '%s' 'Условия Let’s Encrypt:\nhttps://letsencrypt.org/repository/\nВы принимаете условия Let’s Encrypt? [y/N]: ' ;;
             invalid_proxy_mode) printf '%s' 'Неподдерживаемый режим прокси: %s. Допустимы external и global' ;;
-            invalid_domain) printf '%s' 'Некорректный домен: %s. Укажите один FQDN без схемы (http[s]://), пути и порта' ;;
+            invalid_domain) printf '%s' 'Некорректный адрес %s. Нужен один FQDN или публичный IP без схемы, порта, пути и квадратных скобок' ;;
             invalid_port) printf '%s' 'Некорректный HTTP-порт прокси: %s. Допустимы значения от 1 до 65535' ;;
             domain_required) printf '%s' 'Для режима global требуется --domain' ;;
+            proxy_ip_mismatch) printf '%s' 'Обнаруженный исходящий IP %s отличается от указанного %s. Let’s Encrypt проверит входящий доступ по указанному IP.\n' ;;
             acme_terms_required) printf '%s' 'Для включения режима global подтвердите условия Let’s Encrypt через --accept-acme-terms.\nУсловия: https://letsencrypt.org/repository/' ;;
             install_version_too_old) printf '%s' '[Gml] Установка версии "%s" не поддерживается. Минимальная версия для установки: %s.\n' ;;
             install_version_invalid) printf '%s' '[Gml] Невозможно проверить версию "%s". Для установки требуется числовая версия не ниже %s.\n' ;;
@@ -105,7 +107,7 @@ message_format() {
             step_install_openssl) printf '%s' '[Gml] Установка openssl' ;;
             step_install_docker) printf '%s' '[Gml] Установка Docker' ;;
             step_install_network_tools) printf '%s' '[Gml] Установка сетевых инструментов' ;;
-            step_check_proxy) printf '%s' '[Gml] Проверка домена и портов прокси' ;;
+            step_check_proxy) printf '%s' '[Gml] Проверка адреса и портов прокси' ;;
             step_check_empty_directory) printf '%s' '[Gml] Проверка, что каталог установки пуст' ;;
             step_check_directory) printf '%s' '[Gml] Проверка каталога установки' ;;
             step_create_directory) printf '%s' '[Gml] Создание каталога установки' ;;
@@ -123,8 +125,8 @@ message_format() {
 
     case "$key" in
         usage_heading) printf '%s' 'Usage:\n' ;;
-        usage_install) printf '%s' '  %s install [--version <version>] [--dir <path>] [--proxy-mode <external|global>] [--domain <domain>] [--accept-acme-terms] [--lang <ru|en>]\n' ;;
-        usage_update) printf '%s' '  %s update [--version <version>] [--break-version] [--dir <path>] [--proxy-mode <external|global>] [--domain <domain>] [--accept-acme-terms] [--lang <ru|en>]\n' ;;
+        usage_install) printf '%s' '  %s install [--version <version>] [--dir <path>] [--proxy-mode <external|global>] [--domain <domain|IP>] [--accept-acme-terms] [--lang <ru|en>]\n' ;;
+        usage_update) printf '%s' '  %s update [--version <version>] [--break-version] [--dir <path>] [--proxy-mode <external|global>] [--domain <domain|IP>] [--accept-acme-terms] [--lang <ru|en>]\n' ;;
         usage_delete) printf '%s' '  %s delete [--dir <path>] [--lang <ru|en>]\n' ;;
         usage_interactive) printf '%s' '  %s [--lang <ru|en>]\n' ;;
         commands_heading) printf '%s' 'Commands:\n' ;;
@@ -137,7 +139,7 @@ message_format() {
         option_dir) printf '%s' '  --dir      Installation directory. Defaults to %s.\n' ;;
         option_lang) printf '%s' '  --lang     Interface language: ru or en. Defaults to the system locale.\n' ;;
         option_proxy_mode) printf '%s' '  --proxy-mode Proxy mode: external (behind another proxy) or global (public ports 80/443 and Let’s Encrypt).\n' ;;
-        option_domain) printf '%s' '  --domain   Public domain for global mode.\n' ;;
+        option_domain) printf '%s' '  --domain   Public domain, IPv4 or IPv6 for global mode.\n' ;;
         option_acme_terms) printf '%s' '  --accept-acme-terms Accept the Let’s Encrypt terms when enabling global non-interactively: https://letsencrypt.org/repository/\n' ;;
         option_help) printf '%s' '  -h, --help Show this help.\n' ;;
         error_prefix) printf '%s' '[Gml] Error: %s\n' ;;
@@ -156,12 +158,13 @@ message_format() {
         gml_version) printf '%s' 'Gml version' ;;
         proxy_mode_menu) printf '%b' 'Proxy mode:\n  1) external - behind an existing proxy\n  2) global - GML will be the sole service on this server, utilizing ports 80/443, but it will set up HTTPS and certificates automatically\n' ;;
         proxy_mode_prompt) printf '%s' 'Proxy mode' ;;
-        proxy_domain_prompt) printf '%s' 'Public domain for panel' ;;
+        proxy_domain_prompt) printf '%s' 'Public domain or IP for the panel' ;;
         acme_terms_prompt) printf '%s' 'Let’s Encrypt terms:\nhttps://letsencrypt.org/repository/\nDo you accept the Let’s Encrypt terms? [y/N]: ' ;;
         invalid_proxy_mode) printf '%s' 'Unsupported proxy mode: %s. Use external or global' ;;
-        invalid_domain) printf '%s' 'Invalid domain: %s. Specify one regular FQDN without a scheme (http[s]://), path or port' ;;
+        invalid_domain) printf '%s' 'Invalid address %s. Specify one FQDN or public IP without a scheme, port, path or brackets' ;;
         invalid_port) printf '%s' 'Invalid proxy HTTP port: %s. Use a value from 1 to 65535' ;;
         domain_required) printf '%s' 'Global mode requires --domain' ;;
+        proxy_ip_mismatch) printf '%s' 'Detected outbound IP %s differs from the configured IP %s. Let’s Encrypt will check inbound access to the configured IP.\n' ;;
         acme_terms_required) printf '%s' 'To enable global mode, accept the Let’s Encrypt terms with --accept-acme-terms.\nTerms: https://letsencrypt.org/repository/' ;;
         install_version_too_old) printf '%s' '[Gml] Installing version "%s" is not supported. Minimum installation version: %s.\n' ;;
         install_version_invalid) printf '%s' '[Gml] Cannot validate version "%s". Installation requires a numeric version at least %s.\n' ;;
@@ -188,7 +191,7 @@ message_format() {
         step_install_openssl) printf '%s' '[Gml] Installing openssl' ;;
         step_install_docker) printf '%s' '[Gml] Installing Docker' ;;
         step_install_network_tools) printf '%s' '[Gml] Installing network tools' ;;
-        step_check_proxy) printf '%s' '[Gml] Checking proxy domain and ports' ;;
+        step_check_proxy) printf '%s' '[Gml] Checking proxy address and ports' ;;
         step_check_empty_directory) printf '%s' '[Gml] Checking installation directory is empty' ;;
         step_check_directory) printf '%s' '[Gml] Checking installation directory' ;;
         step_create_directory) printf '%s' '[Gml] Creating installation directory' ;;
@@ -671,7 +674,7 @@ prompt_proxy_settings() {
 
     if [ "$PROXY_MODE" = "global" ]; then
         default_domain=$(get_env_value "$BASE_DIR/.env" "GML_PROXY_DOMAIN")
-        prompt_with_default "$(message proxy_domain_prompt)" "${default_domain:-gml.example.com}"
+        prompt_with_default "$(message proxy_domain_prompt)" "${PROXY_DOMAIN:-${default_domain:-gml.example.com}}"
         PROXY_DOMAIN="$PROMPT_ANSWER"
 
         if [ "$CURRENT_PROXY_MODE" != "global" ]; then
@@ -713,6 +716,7 @@ resolve_proxy_inputs() {
     case "$PROXY_MODE" in
         external)
             PROXY_DOMAIN=""
+            PROXY_ADDRESS_TYPE="domain"
             PROXY_HTTPS_PORT="0"
             if [ "$CURRENT_PROXY_MODE" = "external" ]; then
                 TARGET_FRONTEND_PORT=$(get_env_value "$BASE_DIR/.env" "PORT_GML_FRONTEND")
@@ -728,7 +732,7 @@ resolve_proxy_inputs() {
             fi
             PROXY_DOMAIN=$(printf '%s' "$PROXY_DOMAIN" | tr '[:upper:]' '[:lower:]')
             [ -n "$PROXY_DOMAIN" ] || error "$(message domain_required)"
-            validate_proxy_domain "$PROXY_DOMAIN" || error "$(message invalid_domain "$PROXY_DOMAIN")"
+            resolve_global_address || error "$(message invalid_domain "$PROXY_DOMAIN")"
 
             if [ "$CURRENT_PROXY_MODE" != "global" ] && [ "$ACCEPT_ACME_TERMS" -ne 1 ]; then
                 error "$(message acme_terms_required)"
@@ -808,6 +812,119 @@ is_ipv4() {
             }
         }
     '
+}
+
+resolve_global_address() {
+    case "$PROXY_DOMAIN" in
+        *:*)
+            expanded_address=$(canonical_ipv6 "$PROXY_DOMAIN" expanded) || return 1
+            is_public_ipv6 "$expanded_address" || return 1
+            PROXY_DOMAIN=$(canonical_ipv6 "$expanded_address") || return 1
+            PROXY_ADDRESS_TYPE="ipv6"
+            ;;
+        *[!0-9.]*)
+            validate_proxy_domain "$PROXY_DOMAIN" || return 1
+            PROXY_ADDRESS_TYPE="domain"
+            ;;
+        *)
+            is_public_ipv4 "$PROXY_DOMAIN" || return 1
+            PROXY_ADDRESS_TYPE="ipv4"
+            ;;
+    esac
+}
+
+is_public_ipv4() {
+    printf '%s\n' "$1" | LC_ALL=C awk -F. '
+        NF != 4 { invalid = 1; exit }
+        {
+            # Leading zeroes can change how URL parsers interpret the address.
+            for (i = 1; i <= 4; i++) {
+                if ($i !~ /^(0|[1-9][0-9]?[0-9]?)$/ || $i > 255) invalid = 1
+            }
+            if ($1 == 0 || $1 == 10 || $1 == 127 || $1 >= 224 ||
+                ($1 == 100 && $2 >= 64 && $2 <= 127) ||
+                ($1 == 169 && $2 == 254) ||
+                ($1 == 172 && $2 >= 16 && $2 <= 31) ||
+                ($1 == 192 && $2 == 0 && $3 == 0 && $4 != 9 && $4 != 10) ||
+                ($1 == 192 && $2 == 0 && $3 == 2) ||
+                ($1 == 192 && $2 == 88 && $3 == 99) ||
+                ($1 == 192 && $2 == 168) ||
+                ($1 == 198 && ($2 == 18 || $2 == 19)) ||
+                ($1 == 198 && $2 == 51 && $3 == 100) ||
+                ($1 == 203 && $2 == 0 && $3 == 113)) invalid = 1
+        }
+        END { exit (NR != 1 || invalid) }
+    '
+}
+
+# Use RFC 5952 notation for ACME. The expanded form simplifies prefix checks.
+canonical_ipv6() {
+    case "$1" in
+        ""|*[!0-9A-Fa-f:]*) return 1 ;;
+    esac
+    printf '%s\n' "$1" | LC_ALL=C awk -v mode="${2:-}" '
+        function parse_groups(part, groups,    count, i) {
+            if (part == "") return 0
+            count = split(part, groups, ":")
+            for (i = 1; i <= count; i++) {
+                if (groups[i] !~ /^[0-9a-f]+$/ || length(groups[i]) > 4) exit 1
+                sub(/^0+/, "", groups[i])
+                if (groups[i] == "") groups[i] = "0"
+            }
+            return count
+        }
+        {
+            address = tolower($0)
+            gap = index(address, "::")
+            left = parse_groups(gap ? substr(address, 1, gap - 1) : address, before)
+            right = gap ? parse_groups(substr(address, gap + 2), after) : 0
+            zeros = 8 - left - right
+            if ((!gap && zeros != 0) || (gap && zeros < 1)) exit 1
+            for (i = 1; i <= 8; i++) {
+                groups[i] = i <= left ? before[i] : (i <= left + zeros ? "0" : after[i-left-zeros])
+                if (groups[i] == "0") {
+                    run++
+                    if (run > longest) {
+                        longest = run
+                        start = i - run + 1
+                    }
+                } else {
+                    run = 0
+                }
+            }
+            if (mode == "expanded" || longest < 2) {
+                for (i = 1; i <= 8; i++) printf "%s%s", (i == 1 ? "" : ":"), groups[i]
+            } else {
+                for (i = 1; i < start; i++) printf "%s%s", (i == 1 ? "" : ":"), groups[i]
+                printf "::"
+                for (i = start + longest; i <= 8; i++) {
+                    printf "%s%s", (i == start + longest ? "" : ":"), groups[i]
+                }
+            }
+            printf "\n"
+        }
+    '
+}
+
+is_public_ipv6() {
+    # Global unicast space, excluding special-purpose allocations without
+    # global reachability. List the globally reachable exceptions first.
+    case "$1" in
+        2001:1:0:0:0:0:0:[123]|2001:3:*|2001:4:112:*|2001:[23][0-9a-f]:*)
+            return 0 ;;
+        2001:[0-9a-f]:*|2001:[0-9a-f][0-9a-f]:*|2001:1[0-9a-f][0-9a-f]:*|2001:db8:*|\
+        3fff:[0-9a-f]:*|3fff:[0-9a-f][0-9a-f]:*|3fff:[0-9a-f][0-9a-f][0-9a-f]:*)
+            return 1 ;;
+        [23][0-9a-f][0-9a-f][0-9a-f]:*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+https_url_host() {
+    case "$1" in
+        *:*) printf '[%s]\n' "$1" ;;
+        *) printf '%s\n' "$1" ;;
+    esac
 }
 
 # Query several independent services so a temporary outage does not prevent installation. 
@@ -943,11 +1060,25 @@ check_port_available() {
     fi
 }
 
-# A running installation owns its current ports, so availability is checked for
-# fresh installs and mode transitions only. DNS is checked on every global run.
+check_global_address() {
+    case "$PROXY_ADDRESS_TYPE" in
+        domain) check_global_dns; return $? ;;
+        ipv4) outbound_address=$(detect_public_ipv4 2>/dev/null) || outbound_address="" ;;
+        ipv6)
+            outbound_address=$(detect_public_ipv6 2>/dev/null) || outbound_address=""
+            outbound_address=$(canonical_ipv6 "$outbound_address") || outbound_address=""
+            ;;
+    esac
+    if [ -n "$outbound_address" ] && [ "$outbound_address" != "$PROXY_DOMAIN" ]; then
+        message proxy_ip_mismatch "$outbound_address" "$PROXY_DOMAIN" >&2
+    fi
+}
+
+# A running installation owns its ports. Check availability on fresh installs
+# and mode transitions.
 check_proxy_requirements() {
     if [ "$PROXY_MODE" = "global" ]; then
-        check_global_dns || return 1
+        check_global_address || return 1
     fi
 
     if [ "$ACTION" = "update" ] && [ "$PROXY_MODE" = "$CURRENT_PROXY_MODE" ]; then
@@ -1389,10 +1520,7 @@ write_default_env() {
 
     copy_env_template "$env_file" || return 1
     upsert_env_value "$env_file" "GML_VERSION" "$VERSION"
-    upsert_env_value "$env_file" "GML_PROXY_MODE" "$PROXY_MODE"
-    upsert_env_value "$env_file" "GML_PROXY_DOMAIN" "$PROXY_DOMAIN"
-    upsert_env_value "$env_file" "GML_PROXY_HTTPS_PORT" "$PROXY_HTTPS_PORT"
-    upsert_env_value "$env_file" "PORT_GML_FRONTEND" "$TARGET_FRONTEND_PORT"
+    write_proxy_env "$env_file"
     upsert_env_value "$env_file" "SECURITY_KEY" "$security_key"
 }
 
@@ -1426,6 +1554,21 @@ upsert_env_value() {
     mv "$tmp_file" "$env_file"
 }
 
+write_proxy_env() {
+    proxy_env_file="$1"
+    enable_ipv6=false
+    if [ "$PROXY_ADDRESS_TYPE" = "ipv6" ]; then
+        enable_ipv6=true
+    fi
+
+    upsert_env_value "$proxy_env_file" "GML_PROXY_MODE" "$PROXY_MODE"
+    upsert_env_value "$proxy_env_file" "GML_PROXY_DOMAIN" "$PROXY_DOMAIN"
+    upsert_env_value "$proxy_env_file" "GML_PROXY_ADDRESS_TYPE" "$PROXY_ADDRESS_TYPE"
+    upsert_env_value "$proxy_env_file" "GML_PROXY_ENABLE_IPV6" "$enable_ipv6"
+    upsert_env_value "$proxy_env_file" "GML_PROXY_HTTPS_PORT" "$PROXY_HTTPS_PORT"
+    upsert_env_value "$proxy_env_file" "PORT_GML_FRONTEND" "$TARGET_FRONTEND_PORT"
+}
+
 # Create .env on first install or update installer-managed values afterwards.
 ensure_env() {
     if [ ! -f "$BASE_DIR/.env" ]; then
@@ -1434,10 +1577,7 @@ ensure_env() {
     fi
 
     upsert_env_value "$BASE_DIR/.env" "GML_VERSION" "$VERSION"
-    upsert_env_value "$BASE_DIR/.env" "GML_PROXY_MODE" "$PROXY_MODE"
-    upsert_env_value "$BASE_DIR/.env" "GML_PROXY_DOMAIN" "$PROXY_DOMAIN"
-    upsert_env_value "$BASE_DIR/.env" "GML_PROXY_HTTPS_PORT" "$PROXY_HTTPS_PORT"
-    upsert_env_value "$BASE_DIR/.env" "PORT_GML_FRONTEND" "$TARGET_FRONTEND_PORT"
+    write_proxy_env "$BASE_DIR/.env"
 }
 
 
@@ -1477,12 +1617,18 @@ validate_compose() {
 wait_for_global_certificate() {
     [ "$PROXY_MODE" = "global" ] || return 0
 
+    url_host=$(https_url_host "$PROXY_DOMAIN")
+    loopback=127.0.0.1
+    if [ "$PROXY_ADDRESS_TYPE" = "ipv6" ]; then
+        loopback='[::1]'
+    fi
+
     attempt=1
     while [ "$attempt" -le 60 ]; do
-        if curl --noproxy '*' --silent --show-error --output /dev/null \
+        if curl -q --globoff --noproxy '*' --silent --show-error --output /dev/null \
             --connect-timeout 3 --max-time 8 \
-            --resolve "$PROXY_DOMAIN:443:127.0.0.1" \
-            "https://$PROXY_DOMAIN/" 2>/dev/null; then
+            --connect-to ":443:$loopback:443" \
+            "https://$url_host/" 2>/dev/null; then
             return 0
         fi
         sleep 3
@@ -1529,10 +1675,7 @@ update_stack_transaction() {
     curl -fsSL "$COMPOSE_URL" -o "$transaction_staged_compose" || return 1
     cp "$transaction_env" "$transaction_staged_env" || return 1
     upsert_env_value "$transaction_staged_env" "GML_VERSION" "$VERSION"
-    upsert_env_value "$transaction_staged_env" "GML_PROXY_MODE" "$PROXY_MODE"
-    upsert_env_value "$transaction_staged_env" "GML_PROXY_DOMAIN" "$PROXY_DOMAIN"
-    upsert_env_value "$transaction_staged_env" "GML_PROXY_HTTPS_PORT" "$PROXY_HTTPS_PORT"
-    upsert_env_value "$transaction_staged_env" "PORT_GML_FRONTEND" "$TARGET_FRONTEND_PORT"
+    write_proxy_env "$transaction_staged_env"
 
     (
         cd "$BASE_DIR" &&
@@ -1629,7 +1772,7 @@ write_success_message() {
     printf "\n"
 
     if [ "$mode" = "global" ] && [ -n "$domain" ]; then
-        echo " - https://$domain/"
+        echo " - https://$(https_url_host "$domain")/"
         return 0
     fi
 

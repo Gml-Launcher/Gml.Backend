@@ -131,6 +131,10 @@ jobs:
           docker compose --env-file installer/installer.env -f docker-compose-installer.yml config >/dev/null
           GML_PROXY_MODE=global GML_PROXY_DOMAIN=gml.example.com PORT_GML_FRONTEND=80 GML_PROXY_HTTPS_PORT=443 \
             docker compose --env-file installer/installer.env -f docker-compose-installer.yml config >/dev/null
+          GML_PROXY_MODE=global GML_PROXY_DOMAIN=2001:db8::10 GML_PROXY_ADDRESS_TYPE=ipv6 \
+            GML_PROXY_ENABLE_IPV6=true PORT_GML_FRONTEND=80 GML_PROXY_HTTPS_PORT=443 \
+            docker compose --env-file installer/installer.env -f docker-compose-installer.yml config --format json |
+            jq -e '.networks["gml-network"].enable_ipv6 and (.services["gml-web-proxy"].environment.GML_PROXY_ADDRESS_TYPE == "ipv6")' >/dev/null
 
       - name: Print VM info
         run: |

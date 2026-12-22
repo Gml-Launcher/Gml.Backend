@@ -34,12 +34,18 @@ validate_compose() {
 wait_for_global_certificate() {
     [ "$PROXY_MODE" = "global" ] || return 0
 
+    url_host=$(https_url_host "$PROXY_DOMAIN")
+    loopback=127.0.0.1
+    if [ "$PROXY_ADDRESS_TYPE" = "ipv6" ]; then
+        loopback='[::1]'
+    fi
+
     attempt=1
     while [ "$attempt" -le 60 ]; do
-        if curl --noproxy '*' --silent --show-error --output /dev/null \
+        if curl -q --globoff --noproxy '*' --silent --show-error --output /dev/null \
             --connect-timeout 3 --max-time 8 \
-            --resolve "$PROXY_DOMAIN:443:127.0.0.1" \
-            "https://$PROXY_DOMAIN/" 2>/dev/null; then
+            --connect-to ":443:$loopback:443" \
+            "https://$url_host/" 2>/dev/null; then
             return 0
         fi
         sleep 3
@@ -86,10 +92,7 @@ update_stack_transaction() {
     curl -fsSL "$COMPOSE_URL" -o "$transaction_staged_compose" || return 1
     cp "$transaction_env" "$transaction_staged_env" || return 1
     upsert_env_value "$transaction_staged_env" "GML_VERSION" "$VERSION"
-    upsert_env_value "$transaction_staged_env" "GML_PROXY_MODE" "$PROXY_MODE"
-    upsert_env_value "$transaction_staged_env" "GML_PROXY_DOMAIN" "$PROXY_DOMAIN"
-    upsert_env_value "$transaction_staged_env" "GML_PROXY_HTTPS_PORT" "$PROXY_HTTPS_PORT"
-    upsert_env_value "$transaction_staged_env" "PORT_GML_FRONTEND" "$TARGET_FRONTEND_PORT"
+    write_proxy_env "$transaction_staged_env"
 
     (
         cd "$BASE_DIR" &&

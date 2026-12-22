@@ -59,6 +59,7 @@ services:
       - TZ=Europe/Moscow
       - GML_PROXY_MODE=${GML_PROXY_MODE:-external}
       - GML_PROXY_DOMAIN=${GML_PROXY_DOMAIN:-}
+      - GML_PROXY_ADDRESS_TYPE=${GML_PROXY_ADDRESS_TYPE:-domain}
     volumes:
       - gml-proxy-acme:/var/lib/angie/acme
     logging: *default-logging
@@ -97,6 +98,8 @@ services:
 networks:
   gml-network:
     attachable: true
+    # IPv6 certificate deployments can reach the ACME directory over IPv6.
+    enable_ipv6: ${GML_PROXY_ENABLE_IPV6:-false}
 
 volumes:
   gml-system-data:

@@ -39,7 +39,7 @@ write_success_message() {
     printf "\n"
 
     if [ "$mode" = "global" ] && [ -n "$domain" ]; then
-        echo " - https://$domain/"
+        echo " - https://$(https_url_host "$domain")/"
         return 0
     fi
 

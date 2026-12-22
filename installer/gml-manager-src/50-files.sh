@@ -93,10 +93,7 @@ write_default_env() {
 
     copy_env_template "$env_file" || return 1
     upsert_env_value "$env_file" "GML_VERSION" "$VERSION"
-    upsert_env_value "$env_file" "GML_PROXY_MODE" "$PROXY_MODE"
-    upsert_env_value "$env_file" "GML_PROXY_DOMAIN" "$PROXY_DOMAIN"
-    upsert_env_value "$env_file" "GML_PROXY_HTTPS_PORT" "$PROXY_HTTPS_PORT"
-    upsert_env_value "$env_file" "PORT_GML_FRONTEND" "$TARGET_FRONTEND_PORT"
+    write_proxy_env "$env_file"
     upsert_env_value "$env_file" "SECURITY_KEY" "$security_key"
 }
 
@@ -130,6 +127,21 @@ upsert_env_value() {
     mv "$tmp_file" "$env_file"
 }
 
+write_proxy_env() {
+    proxy_env_file="$1"
+    enable_ipv6=false
+    if [ "$PROXY_ADDRESS_TYPE" = "ipv6" ]; then
+        enable_ipv6=true
+    fi
+
+    upsert_env_value "$proxy_env_file" "GML_PROXY_MODE" "$PROXY_MODE"
+    upsert_env_value "$proxy_env_file" "GML_PROXY_DOMAIN" "$PROXY_DOMAIN"
+    upsert_env_value "$proxy_env_file" "GML_PROXY_ADDRESS_TYPE" "$PROXY_ADDRESS_TYPE"
+    upsert_env_value "$proxy_env_file" "GML_PROXY_ENABLE_IPV6" "$enable_ipv6"
+    upsert_env_value "$proxy_env_file" "GML_PROXY_HTTPS_PORT" "$PROXY_HTTPS_PORT"
+    upsert_env_value "$proxy_env_file" "PORT_GML_FRONTEND" "$TARGET_FRONTEND_PORT"
+}
+
 # Create .env on first install or update installer-managed values afterwards.
 ensure_env() {
     if [ ! -f "$BASE_DIR/.env" ]; then
@@ -138,10 +150,7 @@ ensure_env() {
     fi
 
     upsert_env_value "$BASE_DIR/.env" "GML_VERSION" "$VERSION"
-    upsert_env_value "$BASE_DIR/.env" "GML_PROXY_MODE" "$PROXY_MODE"
-    upsert_env_value "$BASE_DIR/.env" "GML_PROXY_DOMAIN" "$PROXY_DOMAIN"
-    upsert_env_value "$BASE_DIR/.env" "GML_PROXY_HTTPS_PORT" "$PROXY_HTTPS_PORT"
-    upsert_env_value "$BASE_DIR/.env" "PORT_GML_FRONTEND" "$TARGET_FRONTEND_PORT"
+    write_proxy_env "$BASE_DIR/.env"
 }
 
 
