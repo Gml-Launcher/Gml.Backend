@@ -8,7 +8,7 @@ on:
   push:
     branches:
       - master
-      - new_proxy
+      - develop
     tags:
       - "*"
     paths:
