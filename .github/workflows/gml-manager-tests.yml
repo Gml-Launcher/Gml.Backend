@@ -16,6 +16,7 @@ on:
   push:
     branches:
       - master
+      - develop
     paths:
       - "installer/gml-manager.sh"
       - "installer/build-gml-manager.sh"

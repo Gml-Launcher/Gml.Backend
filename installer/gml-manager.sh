@@ -1171,8 +1171,10 @@ step_terminal_size() {
 } 3>&1
 
 # Count UTF-8 characters without splitting continuation bytes (also with mawk).
+# BusyBox awk needs the field width in the format string.
 fit_step_lines() {
     LC_ALL=C awk -v width="$1" '
+        BEGIN { spaces = sprintf("%" width "s", "") }
         {
             line = ""; columns = 0
             for (i = 1; i <= length($0); i++) {
@@ -1182,7 +1184,7 @@ fit_step_lines() {
                 line = line c
                 if (!continuation) columns++
             }
-            printf "%s%*s\n", line, width - columns, ""
+            print line substr(spaces, 1, width - columns)
         }
     '
 }
@@ -1205,7 +1207,10 @@ render_step_box() {
         fit_step_lines "$step_width" |
         awk -v width="$step_width" -v height="$step_height" '
             { printf "| %s |\n", $0; count++ }
-            END { for (; count < height; count++) printf "| %*s |\n", width, "" }
+            END {
+                blank = sprintf("| %" width "s |", "")
+                for (; count < height; count++) print blank
+            }
         '
     awk -v width="$step_width" 'BEGIN {
         printf "+"; for (i = 0; i < width + 2; i++) printf "-"; print "+"
