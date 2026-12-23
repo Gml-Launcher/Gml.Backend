@@ -141,7 +141,7 @@ test "$(compare_release_versions master master)" = 0
         (run_install >/dev/null 2>&1) || install_status=$?
         test "$install_status" -eq 1
     done
-    for VERSION in v2026.2 2026.2.0 v2026.2.1 v2026.10 v2027.0 master dev; do
+    for VERSION in v2026.2 2026.2.0 v2026.2.1 v2026.10 v2027.0 master dev develop; do
         install_status=0
         (run_install >/dev/null 2>&1) || install_status=$?
         test "$install_status" -eq 42

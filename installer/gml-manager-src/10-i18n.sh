@@ -48,7 +48,7 @@ message_format() {
             proxy_ip_mismatch) printf '%s' 'Обнаруженный исходящий IP %s отличается от указанного %s. Let’s Encrypt проверит входящий доступ по указанному IP.\n' ;;
             acme_terms_required) printf '%s' 'Для включения режима global подтвердите условия Let’s Encrypt через --accept-acme-terms.\nУсловия: https://letsencrypt.org/repository/' ;;
             install_version_too_old) printf '%s' '[Gml] Установка версии "%s" не поддерживается. Минимальная версия для установки: %s.\n' ;;
-            install_version_invalid) printf '%s' '[Gml] Невозможно проверить версию "%s". Для установки требуется числовая версия не ниже %s.\n' ;;
+            install_version_invalid) printf '%s' 'Невозможно проверить версию "%s". Укажите числовую версию не ниже %s или тег master, dev или develop.\n' ;;
             latest_version_error) printf '%s' 'Не удалось определить последнюю стабильную версию на GitHub. Передайте --version, чтобы использовать конкретную версию.' ;;
             using_latest_version) printf '%s' '[Gml] Используется последняя стабильная версия: %s\n' ;;
             version_downgrade_blocked) printf '%s' '[Gml] Понижение версии запрещено: установлена %s, выбрана %s. Обновление отменено.\n' ;;
@@ -132,7 +132,7 @@ message_format() {
         proxy_ip_mismatch) printf '%s' 'Detected outbound IP %s differs from the configured IP %s. Let’s Encrypt will check inbound access to the configured IP.\n' ;;
         acme_terms_required) printf '%s' 'To enable global mode, accept the Let’s Encrypt terms with --accept-acme-terms.\nTerms: https://letsencrypt.org/repository/' ;;
         install_version_too_old) printf '%s' '[Gml] Installing version "%s" is not supported. Minimum installation version: %s.\n' ;;
-        install_version_invalid) printf '%s' '[Gml] Cannot validate version "%s". Installation requires a numeric version at least %s.\n' ;;
+        install_version_invalid) printf '%s' 'Cannot validate version "%s". Use a numeric version of %s or higher, or one of the tags master, dev, develop.\n' ;;
         latest_version_error) printf '%s' 'Unable to resolve the latest stable version from GitHub. Pass --version to use a specific version.' ;;
         using_latest_version) printf '%s' '[Gml] Using latest stable version: %s\n' ;;
         version_downgrade_blocked) printf '%s' '[Gml] Version downgrade is prohibited: installed %s, selected %s. Update cancelled.\n' ;;
